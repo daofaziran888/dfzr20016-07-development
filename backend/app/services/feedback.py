@@ -39,7 +39,9 @@ class FeedbackService(BaseModuleService):
         rows.append(entry)
         return entry, []
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self, entry_id: int, action: str, actor: str = ""
+    ) -> tuple[dict[str, Any] | None, str]:
         """重写以分离本模块修改和跨模块写。"""
         with store.edit(self.MODULE):
             entry, msg = self._run_action_core(entry_id, action)
@@ -47,7 +49,9 @@ class FeedbackService(BaseModuleService):
             self._create_review_for_feedback(entry)
         return entry, msg
 
-    def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def _run_action(
+        self, entry_id: int, action: str, actor: str = ""
+    ) -> tuple[dict[str, Any] | None, str]:
         return self._run_action_core(entry_id, action)
 
     def _run_action_core(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:

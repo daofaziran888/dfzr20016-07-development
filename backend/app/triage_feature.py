@@ -270,3 +270,17 @@ def agent_workload():
     from app.services.agent import AgentService
     svc = AgentService()
     return svc.get_agent_workload()
+
+
+@router_feature.get("/agent-quota")
+def agent_quota():
+    """坐席管理核实实际被占额度：服务上限、实际占用与剩余可用名额。"""
+    from app.services.review_dispatch import ReviewDispatchService
+    return {"items": ReviewDispatchService().get_agent_quota()}
+
+
+@router_feature.get("/review-trace")
+def review_trace(review_no: str = Query(..., description="复核登记编号，如 HUMA-0021")):
+    """按复核号追踪受理、交班与领取凭据链路，受理但未完成的提交可追踪。"""
+    from app.services.review_dispatch import ReviewDispatchService
+    return ReviewDispatchService().get_review_trace(review_no.strip())

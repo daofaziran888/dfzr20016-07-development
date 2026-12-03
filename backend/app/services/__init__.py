@@ -20,6 +20,7 @@ from app.services.quality import QualityService
 from app.services.knowledge import KnowledgeService
 from app.services.label_tool import LabelToolService
 from app.services.threshold import ThresholdService
+from app.services.review_dispatch import ReviewDispatchService
 
 SERVICES: dict[str, BaseModuleService] = {
     "inquiry": InquiryService(),
@@ -40,6 +41,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "knowledge": KnowledgeService(),
     "label_tool": LabelToolService(),
     "threshold": ThresholdService(),
+    "review_dispatch": ReviewDispatchService(),
 }
 
 

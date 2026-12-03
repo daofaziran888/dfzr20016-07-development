@@ -22,6 +22,56 @@
       </article>
     </div>
 
+    <div class="actor-bar" data-testid="actor-bar">
+      <label class="filter-item">
+        <span>当前办理坐席</span>
+        <select v-model="currentActor" data-testid="actor-select">
+          <option value="">未指定（按原流程）</option>
+          <option v-for="agent in agentOptions" :key="agent.id" :value="String(agent['坐席姓名'])">
+            {{ agent['坐席姓名'] }}（{{ agent['技能组'] }}·{{ agent['在线状态'] }}）
+          </option>
+        </select>
+      </label>
+      <span class="actor-hint">领取凭据、提交复核等动作将以该坐席身份鉴权，越权操作不占额。</span>
+    </div>
+
+    <section v-if="meta.key === 'review_dispatch'" class="dispatch-panel" data-testid="dispatch-panel">
+      <div class="panel-block">
+        <h4>坐席实际占用额度</h4>
+        <table class="data-table compact">
+          <thead>
+            <tr><th>坐席</th><th>技能组</th><th>在线状态</th><th>实际占用</th><th>服务上限</th><th>可用名额</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="q in quotaRows" :key="q.坐席姓名">
+              <td>{{ q.坐席姓名 }}</td><td>{{ q.技能组 }}</td><td>{{ q.在线状态 }}</td>
+              <td>{{ q.实际占用 }}</td><td>{{ q.服务上限 }}</td><td>{{ q.可用名额 }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel-block">
+        <h4>按复核号追踪受理 / 交班 / 领取链路</h4>
+        <form class="filter-bar" @submit.prevent="lookupTrace">
+          <label class="filter-item">
+            <span>复核编号</span>
+            <input v-model="traceNo" placeholder="如 HUMA-0021" data-testid="trace-input" />
+          </label>
+          <button class="btn" type="submit" data-testid="trace-query">查询链路</button>
+        </form>
+        <div v-if="traceResult" class="trace-result" data-testid="trace-result">
+          <p>生效凭据：{{ traceResult.生效凭据 ? traceResult.生效凭据['登记编号'] + '（' + traceResult.生效凭据['凭据状态'] + '）' : '无（当前无占席凭据）' }}</p>
+          <p v-if="traceResult.最近凭据 && !traceResult.生效凭据">最近凭据：{{ traceResult.最近凭据['登记编号'] }}（{{ traceResult.最近凭据['凭据状态'] }}）</p>
+          <p>复核结论：{{ traceResult.复核记录 ? traceResult.复核记录['人工判定'] || '待判定' : '未找到复核记录' }}（状态：{{ traceResult.复核记录?.status ?? '—' }}）</p>
+          <ul>
+            <li v-for="cred in traceResult.凭据链路" :key="String(cred.id)">
+              {{ cred['登记编号'] }} · {{ cred['凭据状态'] }} · 领取坐席：{{ cred['领取坐席'] || '—' }}
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
     <p class="status-legend">
       <span v-for="item in statusSummary" :key="item.status" class="legend-item">
         {{ item.status }}：{{ item.count }}
@@ -99,10 +149,13 @@ import { computed, onMounted, ref } from 'vue'
 import {
   createEntry,
   downloadEntries,
+  getAgentQuota,
+  getReviewTrace,
   listEntries,
   moduleMeta,
   runAction as applyAction,
 } from '@/api/backend-service'
+import type { AgentQuota, ReviewTrace } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -115,6 +168,11 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const currentActor = ref('')
+const agentOptions = ref<EntryRow[]>([])
+const quotaRows = ref<AgentQuota[]>([])
+const traceNo = ref('')
+const traceResult = ref<ReviewTrace | null>(null)
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -168,11 +226,43 @@ async function submitCreate() {
 async function runAction(action: string, row: EntryRow) {
   errorMessage.value = ''
   try {
-    const result = await applyAction(meta.key, Number(row.id), action)
+    const result = await applyAction(meta.key, Number(row.id), action, currentActor.value)
     if (!result.ok) throw new Error(result.message)
     await reload()
+    if (meta.key === 'review_dispatch') await loadQuota()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
+  }
+}
+
+async function loadAgents() {
+  try {
+    const payload = await listEntries('agent')
+    agentOptions.value = payload.items
+  } catch {
+    agentOptions.value = []
+  }
+}
+
+async function loadQuota() {
+  try {
+    quotaRows.value = await getAgentQuota()
+  } catch {
+    quotaRows.value = []
+  }
+}
+
+async function lookupTrace() {
+  errorMessage.value = ''
+  traceResult.value = null
+  if (!traceNo.value.trim()) {
+    errorMessage.value = '请输入复核编号'
+    return
+  }
+  try {
+    traceResult.value = await getReviewTrace(traceNo.value.trim())
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : '链路查询失败'
   }
 }
 
@@ -190,5 +280,9 @@ async function reload() {
   }
 }
 
-onMounted(reload)
+onMounted(() => {
+  void reload()
+  void loadAgents()
+  if (meta.key === 'review_dispatch') void loadQuota()
+})
 </script>

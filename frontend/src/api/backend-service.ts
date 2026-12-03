@@ -38,10 +38,11 @@ export async function runAction(
   key: string,
   id: number,
   action: string,
+  actor = '',
 ): Promise<ActionResult> {
   const response = await request(`/api/${key}/${id}/actions`, {
     method: 'POST',
-    body: JSON.stringify({ action }),
+    body: JSON.stringify({ action, actor }),
   })
   return await response.json()
 }
@@ -66,5 +67,36 @@ export async function downloadEntries(
 export async function loadOverview(): Promise<OverviewResult> {
   const response = await request('/api/overview')
   if (!response.ok) throw new Error('运营概览读取失败')
+  return await response.json()
+}
+
+export type AgentQuota = {
+  坐席姓名: string
+  技能组: string
+  在线状态: string
+  坐席状态: string
+  服务上限: number
+  实际占用: number
+  可用名额: number
+}
+
+export async function getAgentQuota(): Promise<AgentQuota[]> {
+  const response = await request('/api/feature/agent-quota')
+  if (!response.ok) throw new Error('坐席额度读取失败')
+  return (await response.json()).items as AgentQuota[]
+}
+
+export type ReviewTrace = {
+  复核编号: string
+  复核记录: EntryRow | null
+  生效凭据: EntryRow | null
+  最近凭据: EntryRow | null
+  凭据链路: EntryRow[]
+}
+
+export async function getReviewTrace(reviewNo: string): Promise<ReviewTrace> {
+  const query = new URLSearchParams({ review_no: reviewNo })
+  const response = await request(`/api/feature/review-trace?${query}`)
+  if (!response.ok) throw new Error('复核链路读取失败')
   return await response.json()
 }

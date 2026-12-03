@@ -52,7 +52,9 @@ class SlaService(BaseModuleService):
                     return True
         return False
 
-    def run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def run_action(
+        self, entry_id: int, action: str, actor: str = ""
+    ) -> tuple[dict[str, Any] | None, str]:
         """分离本模块修改和跨模块 escalating 操作。"""
         with store.edit(self.MODULE):
             entry, msg = self._run_action_core(entry_id, action)
@@ -60,7 +62,9 @@ class SlaService(BaseModuleService):
             self._create_escalation_on_overtime(entry)
         return entry, msg
 
-    def _run_action(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
+    def _run_action(
+        self, entry_id: int, action: str, actor: str = ""
+    ) -> tuple[dict[str, Any] | None, str]:
         return self._run_action_core(entry_id, action)
 
     def _run_action_core(self, entry_id: int, action: str) -> tuple[dict[str, Any] | None, str]:
